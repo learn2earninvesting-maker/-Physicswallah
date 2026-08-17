@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Physicswallah – Deep Dive Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #04080f;
+            color: #e8edf6;
+            font-family: "DM Sans", sans-serif;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        /* Navigation */
+        nav {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: #04080f;
+            border-bottom: 1px solid #17233b;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+
+        nav::-webkit-scrollbar {
+            display: none;
+        }
+
+        .tab-bar {
+            display: flex;
+            min-width: min-content;
+            padding: 0 16px;
+            gap: 2px;
+        }
+
+        .tab-btn {
+            padding: 12px 16px;
+            font-family: "JetBrains Mono", monospace;
+            font-size: 13px;
+            font-weight: 600;
+            background: none;
+            border: none;
+            color: #8a94a6;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: color 0.2s;
+            border-bottom: 3px solid transparent;
+        }
+
+        .tab-btn:hover {
+            color: #e8edf6;
+        }
+
+        .tab-btn.active {
+            color: #f0a500;
+            border-bottom-color: #f0a500;
+        }
+
+        /* Container */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px 16px;
+        }
+
+        /* Header */
+        .header {
+            margin-bottom: 32px;
+        }
+
+        .header h1 {
+            font-family: "Syne", sans-serif;
+            font-size: 28px;
+            font-weight: 800;
+            margin-bottom: 8px;
+        }
+
+        .header-meta {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+            font-size: 13px;
+            color: #8a94a6;
+        }
+
+        .verdict {
+            background: #0a1220;
+            border-left: 4px solid #f0a500;
+            padding: 16px;
+            border-radius: 4px;
+            margin-top: 16px;
+        }
+
+        .verdict-tag {
+            display: inline-block;
+            font-family: "JetBrains Mono", monospace;
+            font-size: 11px;
+            font-weight: 600;
+            background: #f0a500;
+            color: #04080f;
+            padding: 4px 8px;
+            border-radius: 3px;
+            margin-bottom: 8px;
+        }
+
+        /* KPI Strip */
+        .kpi-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .kpi {
+            background: #0a1220;
+            border: 1px solid #17233b;
+            padding: 16px;
+            border-radius: 4px;
+        }
+
+        .kpi-label {
+            font-size: 12px;
+            color: #8a94a6;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .kpi-value {
+            font-family: "JetBrains Mono", monospace;
+            font-size: 18px;
+            font-weight: 600;
+            color: #f0a500;
+        }
+
+        .kpi-value.neutral {
+            color: #e8edf6;
+        }
+
+        /* Tabs */
+        .tab-panel {
+            display: none;
+        }
+
+        .tab-panel.active {
+            display: block;
+        }
+
+        /* Cards */
+        .card {
+            background: #0a1220;
+            border: 1px solid #17233b;
+            border-radius: 4px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card h3 {
+            font-family: "Syne", sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: #f0a500;
+        }
+
+        .card h4 {
+            font-family: "Syne", sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            margin-top: 12px;
+            margin-bottom: 8px;
+            color: #e8edf6;
+        }
+
+        .card p {
+            margin-bottom: 12px;
+            color: #e8edf6;
+            line-height: 1.7;
+        }
+
+        .card ul {
+            margin-left: 20px;
+            margin-bottom: 12px;
+        }
+
+        .card li {
+            margin-bottom: 8px;
+            color: #e8edf6;
+        }
+
+        /* Callout */
+        .callout {
+            background: #0a1220;
+            border-left: 4px solid #f0a500;
+            padding: 12px 16px;
+            margin: 12px 0;
+            border-radius: 2px;
+            font-size: 13px;
+        }
+
+        .callout.risk {
+            border-left-color: #ff5964;
+        }
+
+        .callout.positive {
+            border-left-color: #37d39b;
+        }
+
+        /* Tables */
+        .table-container {
+            overflow-x: auto;
+            margin: 12px 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        table th {
+            text-align: left;
+            padding: 10px;
+            background: #17233b;
+            font-family: "JetBrains Mono", monospace;
+            font-weight: 600;
+            color: #8a94a6;
+            border-bottom: 1px solid #17233b;
+        }
+
+        table td {
+            padding: 10px;
+            border-bottom: 1px solid #17233b;
+            color: #e8edf6;
+        }
+
+        table tr:hover {
+            background: #0f152a;
+        }
+
+        .num {
+            font-family: "JetBrains Mono", monospace;
+            text-align: right;
+        }
+
+        /* Tags */
+        .tag {
+            display: inline-block;
+            font-family: "JetBrains Mono", monospace;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 8px;
+            border-radius: 3px;
+            margin-right: 6px;
+            margin-bottom: 4px;
+        }
+
+        .tag.high {
+            background: #ff5964;
+            color: #fff;
+        }
+
+        .tag.medium {
+            background: #5aa9ff;
+            color: #04080f;
+        }
+
+        .tag.optionality {
+            background: #b48cff;
+            color: #04080f;
+        }
+
+        .tag.risk {
+            background: #ff5964;
+            color: #fff;
+        }
+
+        /* Charts */
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin: 24px 0;
+        }
+
+        .chart-container canvas {
+            max-height: 300px;
+        }
+
+        /* Grid layouts */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .grid-item {
+            background: #0a1220;
+            border: 1px solid #17233b;
+            padding: 16px;
+            border-radius: 4px;
+        }
+
+        .grid-item h4 {
+            font-family: "Syne", sans-serif;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #f0a500;
+        }
+
+        .grid-item p {
+            font-size: 13px;
+            color: #8a94a6;
+            line-height: 1.6;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .container {
+                padding: 16px 12px;
+            }
+
+            .header h1 {
+                font-size: 22px;
+            }
+
+            .tab-btn {
+                padding: 10px 12px;
+                font-size: 12px;
+            }
+
+            .kpi-strip {
+                grid-template-columns: 1fr;
+            }
+
+            .card {
+                padding: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav>
+        <div class="tab-bar">
+            <button class="tab-btn active" data-tab="snapshot">Snapshot</button>
+            <button class="tab-btn" data-tab="business">Business Model</button>
+            <button class="tab-btn" data-tab="triggers">Growth Triggers</button>
+            <button class="tab-btn" data-tab="financials">Financials</button>
+            <button class="tab-btn" data-tab="risks">Key Risks</button>
+            <button class="tab-btn" data-tab="technical">Technical & Peers</button>
+        </div>
+    </nav>
+
+    <!-- Container -->
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>Physicswallah</h1>
+            <div class="header-meta">
+                <span>Edtech / Test Prep</span>
+                <span>NSE: PHYSICSWALL</span>
+                <span>Market Cap: ₹34,802 Cr</span>
+            </div>
+
+            <div class="verdict">
+                <div class="verdict-tag">QUALITY GROWTH</div>
+                <p><strong>A quality growth story worth tracking, but the entry point matters.</strong> Fundamentals argue for patience, not urgency, at current levels. Revenue compounding near 100% CAGR, losses narrowing to near-breakeven, fortress balance sheet (₹1,126 Cr cash, zero debt). The valuation at 999x earnings is priced for flawless execution of an AI and offline story not yet proven in numbers.</p>
+            </div>
+        </div>
+
+        <!-- KPI Strip -->
+        <div class="kpi-strip">
+            <div class="kpi">
+                <div class="kpi-label">FY26 Revenue</div>
+                <div class="kpi-value">₹3,900 Cr</div>
+                <div style="font-size: 12px; color: #8a94a6; margin-top: 4px;">+35% YoY</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-label">P/E Multiple</div>
+                <div class="kpi-value">999.8x</div>
+                <div style="font-size: 12px; color: #8a94a6; margin-top: 4px;">vs Industry 17x</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-label">EBITDA Margin (FY26)</div>
+                <div class="kpi-value">9.5%</div>
+                <div style="font-size: 12px; color: #8a94a6; margin-top: 4px;">from −50.3% in FY24</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-label">Cash / Debt</div>
+                <div class="kpi-value neutral">₹1,126 Cr / ₹10 Cr</div>
+                <div style="font-size: 12px; color: #8a94a6; margin-top: 4px;">D/E Ratio: 0.00</div>
+            </div>
+        </div>
+
+        <!-- SNAPSHOT TAB -->
+        <div id="snapshot" class="tab-panel active">
+            <div class="card">
+                <h3>📊 The Story in One Slide</h3>
+                <p>Physicswallah is a hybrid edtech company blending online (community-led, low customer acquisition cost) and offline (high revenue per student) education, primarily for test prep (JEE/NEET) and increasingly K-12. The company burned cash aggressively through FY24 but has swung to near-profitability, with losses narrowing to −₹24 Cr in FY26. It sits at a critical inflection: offline centers are approaching unit economics breakeven, a new AI tutor is preparing for commercial launch, and management guides offline Pre-IndAS EBITDA positivity in FY27.</p>
+                <p style="margin-top: 16px;"><strong>The bull case:</strong> Revenue growing ~100% CAGR since FY22 (₹233 Cr → ₹3,900 Cr); fortress balance sheet; proven playbook in online. <strong>The bear case:</strong> Valuation at 999x P/E leaves zero room for execution misses; offline capex deployment lags guidance; AI monetisation unproven.</p>
+            </div>
+
+            <div class="card">
+                <h3>💰 Financial Inflection</h3>
+                <div class="chart-container">
+                    <canvas id="revenueChart"></canvas>
+                </div>
+                <div class="callout positive">
+                    FY26 marked an inflection: EBITDA margin jumped from −50.3% (FY24) to +9.5%, and losses narrowed from −₹1,131 Cr (FY24) to −₹24 Cr. This is the phase where growth companies shift from burning to earning.
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>🏢 Operating Leverage Emerging</h3>
+                <div class="chart-container">
+                    <canvas id="marginChart"></canvas>
+                </div>
+                <p style="margin-top: 12px; font-size: 13px; color: #8a94a6;">EBITDA margin (the profit left after operating costs, before interest/tax/depreciation) has swung from -50% to +9.5% in two years, driven by both revenue scale and offline center maturity. The next phase: will this expand to 20%+ as offline breakeven compounds?</p>
+            </div>
+
+            <div class="card">
+                <h3>📍 Segment Snapshot (Jun 2026)</h3>
+                <div class="table-container">
+                    <table>
+                        <tr>
+                            <th>Segment</th>
+                            <th style="text-align: center;">Centers</th>
+                            <th style="text-align: center;">Enrolments</th>
+                            <th style="text-align: center;">YoY Growth</th>
+                        </tr>
+                        <tr>
+                            <td><strong>Vidyapeeth (Classroom+Online blend)</strong></td>
+                            <td class="num">165</td>
+                            <td class="num">219k</td>
+                            <td class="num">+13%</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Pathshala (Smaller centers)</strong></td>
+                            <td class="num">70</td>
+                            <td class="num">30k</td>
+                            <td class="num">−19%</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Other/Subsidiaries</strong></td>
+                            <td class="num">131</td>
+                            <td class="num">98k</td>
+                            <td class="num">+5%</td>
+                        </tr>
+                        <tr style="background: #17233b;">
+                            <td><strong>Total</strong></td>
+                            <td class="num"><strong>366</strong></td>
+                            <td class="num"><strong>347k</strong></td>
+                            <td class="num"><strong>+5%</strong></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- BUSINESS MODEL TAB -->
+        <div id="business" class="tab-panel">
+            <div class="card">
+                <h3>🌐 Online: The Low-Cost Growth Engine</h3>
+                <h4>How it works:</h4>
+                <ul>
+                    <li><strong>YouTube communities</strong> build trust through free content, with millions of followers</li>
+                    <li><strong>Paid app tier</strong> (Physicswallah Pi) converts fans to paying students at very low marketing spend (free word-of-mouth)</li>
+                    <li><strong>Revenue per paid user</strong> (ACPU) was ₹4,311 in Q1 FY27, up from ₹3,931 a year earlier</li>
+                    <li><strong>47% of total FY26 revenue</strong> came from online; it's growing 39% YoY</li>
+                </ul>
+                <div class="callout positive">
+                    The moat here is community: millions follow Physicswallah's YouTube channel for free, creating a self-renewing student pipeline. This is rare in edtech because it works across geographies and doesn't depend on expensive ads.
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>🏛️ Offline: The High-Margin Story (In Progress)</h3>
+                <h4>Two models:</h4>
+                <ul>
+                    <li><strong>Vidyapeeth</strong> (165 centers): Blend of online content with live classroom + experienced teachers on site. Revenue per student (ARPU) is ₹12,633 in Q1 FY27 — nearly 3x the online rate.</li>
+                    <li><strong>Pathshala</strong> (70 centers): Smaller, doubt-clearing focused hubs, showing slower growth (down 19% YoY in enrolments).</li>
+                </ul>
+                <h4>The economics story:</h4>
+                <div class="callout">
+                    Offline is in Year 4 of expansion and management targets Pre-IndAS EBITDA positivity in FY27 (meaning the centers, as a whole, stop losing money). Vidyapeeth drives ~65% of offline revenue and shows "structural progress" in unit economics — i.e., each center is getting less loss-making over time.
+                </div>
+                <p style="margin-top: 12px;"><strong>Why this matters:</strong> If offline margins improve, Physicswallah's blended margin (combining low-margin online scale with high-margin offline) could expand significantly. The risk: if offline stays loss-making or requires more capex than expected, the story derails.</p>
+            </div>
+
+            <div class="card">
+                <h3>💼 Segment Profitability (Disclosed Targets)</h3>
+                <div class="grid-2">
+                    <div class="grid-item">
+                        <h4>📱 Online</h4>
+                        <p>Expected to be solidly profitable at scale; relies on marginal cost per student (hosting, streaming). No specific margin target given yet.</p>
+                    </div>
+                    <div class="grid-item">
+                        <h4>🏢 Offline</h4>
+                        <p><strong>FY27 Target: Pre-IndAS EBITDA positive</strong>. This would mark the phase shift from burning cash on center buildout to centers generating profit.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>🎯 Mix Shift in Progress</h3>
+                <p>Management is deliberately moving away from JEE/NEET concentration. In 2024, JEE/NEET made up 36% of total enrolments; by 2025, it dropped to 31%. New growth comes from:</p>
+                <ul>
+                    <li><strong>Vernacular & State Boards K-12:</strong> 393k enrolments, already EBITDA-positive in Year 1 of operations</li>
+                    <li><strong>Commerce, Boards, CUET (entrance exams):</strong> 49% YoY growth</li>
+                    <li><strong>Sarrthi IAS (civil services coaching):</strong> Acquired 40% stake, aiming for 51% by mid-FY27</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- GROWTH TRIGGERS TAB -->
+        <div id="triggers" class="tab-panel">
+            <div class="card">
+                <h3>🚀 Growth Catalysts for Next 12–36 Months</h3>
+                <p>These are the levers that could re-rate the stock, ordered by conviction and timeline:</p>
+            </div>
+
+            <div class="card">
+                <h4><span class="tag high">HIGH CONVICTION</span> Offline Pre-IndAS EBITDA Positive (FY27)</h4>
+                <p><strong>What's happening:</strong> Management has guided twice (across two quarters) that offline will turn EBITDA-positive in FY27. Vidyapeeth, the largest franchise, is showing "structural progress" in unit economics.</p>
+                <p><strong>Why it matters:</strong> This would prove that offline is no longer a cash sink, and margins will expand as centers mature. At 366 centers with 347k students, even a 5% EBITDA margin on offline would add ₹100+ Cr to group EBITDA.</p>
+                <p><strong>Timeline:</strong> FY27 (next fiscal year); should be visible in Q1–Q2 FY27 results.</p>
+            </div>
+
+            <div class="card">
+                <h4><span class="tag high">HIGH CONVICTION</span> Vernacular & K-12 Profitability at Scale</h4>
+                <p><strong>What's happening:</strong> Physicswallah scaled Vernacular K-12 (Foundation, Boards, Commerce) to 393k enrolments and already turned EBITDA positive in Year 1. This is a new lever in a 60M+ student addressable market in India.</p>
+                <p><strong>Why it matters:</strong> Unlike JEE/NEET, K-12 is a long tail (many states, many boards). If the playbook works, Physicswallah can replicate centers and online cohorts across Indian states.</p>
+                <p><strong>Timeline:</strong> Already profitable; now accelerating enrollment growth (49% YoY in Q1 FY27).</p>
+            </div>
+
+            <div class="card">
+                <h4><span class="tag medium">MEDIUM CONVICTION</span> Sarrthi IAS Consolidation into Market Leader</h4>
+                <p><strong>What's happening:</strong> Physicswallah acquired 40% of Sarrthi IAS in Dec 2025, raised it to 51% in Jul 2026, and has a path to 85% by FY28. Sarrthi's revenue grew ₹1.04 Cr (FY24) → ₹28.46 Cr (FY25) → ₹76.52 Cr (FY26) with ₹15 Cr EBITDA in one recent quarter.</p>
+                <p><strong>Why it matters:</strong> Sarrthi is now the dominant player in UPSC (civil service exam) prep. Adding this to Physicswallah's ecosystem creates an end-to-end learning path (K-12 → JEE/NEET → IAS).</p>
+                <p><strong>Timeline:</strong> Full integration by FY28; EBITDA additive immediately, synergies via Physicswallah's platform over 2 years.</p>
+            </div>
+
+            <div class="card">
+                <h4><span class="tag medium">MEDIUM CONVICTION</span> Vodafone Idea Bundling at Scale</h4>
+                <p><strong>What's happening:</strong> Physicswallah Pi was bundled into Vi Edu+ (launched May 2026) for prepaid packs in Rajasthan and UP East. These packs add 28 days of Pi Pro access at ₹375–₹409.</p>
+                <p><strong>Why it matters:</strong> Carrier partnerships bring massive scale (Vi has 100M+ subscribers) at lower CAC (Vodafone's distribution does the heavy lifting). This could shift online unit economics dramatically.</p>
+                <p><strong>Timeline:</strong> Pilot in two circles; scaling to more circles in H2 FY27 will show real traction.</p>
+            </div>
+
+            <div class="card">
+                <h4><span class="tag optionality">OPTIONALITY</span> AI Tutor Monetisation (FY27 Launch)</h4>
+                <p><strong>What's happening:</strong> Physicswallah plans a commercial launch of an AI Tutor in FY27 as a "premium tier" offering.</p>
+                <p><strong>Why it matters:</strong> IF it works, AI tutors could expand ACPU (revenue per user) by ₹500–₹2,000, and reduce teacher costs at scale. However, this remains largely unproven in India's price-sensitive market.</p>
+                <p><strong>Timeline:</strong> Launch in FY27; revenue likely to be small initially, growing over FY28–FY29 if adoption is strong.</p>
+                <div class="callout risk">
+                    <strong>Caveat:</strong> No quantified monetisation guidance has been disclosed yet. This is a future story, not a current P&L item. Must watch for realistic pricing on launch.
+                </div>
+            </div>
+
+            <div class="card">
+                <h4><span class="tag medium">MEDIUM CONVICTION</span> Premium Product Mix (Curious Jr., Infinity)</h4>
+                <p><strong>What's happening:</strong> Higher-priced tiers (Curious Jr. for younger kids, Infinity for older cohorts) crossed 960k enrolments, showing willingness to pay for premium content.</p>
+                <p><strong>Why it matters:</strong> As online scales, a shift toward premium tiers would improve per-user revenue without a proportional rise in cost.</p>
+            </div>
+        </div>
+
+        <!-- FINANCIALS TAB -->
+        <div id="financials" class="tab-panel">
+            <div class="card">
+                <h3>📈 Revenue Compounding & Margin Inflection</h3>
+                <div class="table-container">
+                    <table>
+                        <tr>
+                            <th>Period</th>
+                            <th style="text-align: center;">Revenue (₹ Cr)</th>
+                            <th style="text-align: center;">Growth</th>
+                            <th style="text-align: center;">EBITDA (₹ Cr)</th>
+                            <th style="text-align: center;">OPM %</th>
+                            <th style="text-align: center;">PAT (₹ Cr)</th>
+                        </tr>
+                        <tr>
+                            <td><strong>FY22</strong></td>
+                            <td class="num">233</td>
+                            <td class="num">—</td>
+                            <td class="num">137</td>
+                            <td class="num">57.4%</td>
+                            <td class="num">+98</td>
+                        </tr>
+                        <tr style="background: #17233b;">
+                            <td><strong>FY23</strong></td>
+                            <td class="num">744</td>
+                            <td class="num">+219%</td>
+                            <td class="num">53</td>
+                            <td class="num">−2.9%</td>
+                            <td class="num">−84</td>
+                        </tr>
+                        <tr>
+                            <td><strong>FY24</strong></td>
+                            <td class="num">1,940</td>
+                            <td class="num">+161%</td>
+                            <td class="num">−677</td>
+                            <td class="num">−50.3%</td>
+                            <td class="num">−1,131</td>
+                        </tr>
+                        <tr style="background: #17233b;">
+                            <td><strong>FY25</strong></td>
+                            <td class="num">2,887</td>
+                            <td class="num">+49%</td>
+                            <td class="num">440</td>
+                            <td class="num">2.5%</td>
+                            <td class="num">−243</td>
+                        </tr>
+                        <tr>
+                            <td><strong>FY26</strong></td>
+                            <td class="num">3,900</td>
+                            <td class="num">+35%</td>
+                            <td class="num">807</td>
+                            <td class="num">9.5%</td>
+                            <td class="num">−24</td>
+                        </tr>
+                        <tr style="background: #17233b;">
+                            <td><strong>Q1 FY27</strong></td>
+                            <td class="num">1,054</td>
+                            <td class="num">+24%</td>
+                            <td class="num">54</td>
+                            <td class="num">−5.4%</td>
+                            <td class="num">−88</td>
+                        </tr>
+                    </table>
+                </div>
+                <div class="callout positive" style="margin-top: 16px;">
+                    <strong>Inflection visible:</strong> FY24 was the trough (−50% OPM, −₹1,131 Cr loss). FY25–FY26 show a sharp recovery: EBITDA margin +2.5% → +9.5%, PAT loss narrowed from −₹243 Cr to −₹24 Cr. This is typical of a growth company hitting operating leverage.
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>💵 Cash Fortress & Deployment Rhythm</h3>
+                <h4>Balance Sheet Strength (FY26)</h4>
+                <ul>
+                    <li><strong>Cash on hand:</strong> ₹1,126 Cr</li>
+                    <li><strong>Borrowings:</strong> ₹10 Cr</li>
+                    <li><strong>Net cash position:</strong> ₹1,116 Cr (debt-free)</li>
+                    <li><strong>Debt/Equity ratio:</strong> 0.00 (zero leverage)</li>
+                </ul>
+                <p style="margin-top: 12px;"><strong>IPO proceeds:</strong> Physicswallah raised ₹2,961.79 Cr in its IPO. As of Jun 30, 2026, ₹2,016.78 Cr remained unutilised — earmarked for marketing (₹643 Cr unused of ₹710 Cr), offline center fit-outs (₹426.50 Cr), and lease advances (₹447.50 Cr).</p>
+                <div class="callout">
+                    The slow deployment of capex is a <strong>risk</strong> and a <strong>flexibility</strong>. Risk: if management is delaying because demand is softer than expected, that's a signal. Flexibility: they can ramp capex quickly if traction is confirmed.
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>💰 Valuation Context</h3>
+                <p>Physicswallah trades at a steep premium to its own history and the market:</p>
+                <div class="table-container">
+                    <table>
+                        <tr>
+                            <th>Metric</th>
+                            <th style="text-align: center;">Physicswallah</th>
+                            <th style="text-align: center;">Titan (for ref)</th>
+                            <th style="text-align: center;">Broader Market</th>
+                        </tr>
+                        <tr>
+                            <td><strong>Market Cap</strong></td>
+                            <td class="num">₹34,802 Cr</td>
+                            <td class="num">₹4,49,974 Cr</td>
+                            <td class="num">—</td>
+                        </tr>
+                        <tr style="background: #17233b;">
+                            <td><strong>P/E Multiple</strong></td>
+                            <td class="num">999.8x</td>
+                            <td class="num">78.1x</td>
+                            <td class="num">17.0x</td>
+                        </tr>
+                        <tr>
+                            <td><strong>EV/EBITDA</strong></td>
+                            <td class="num">87.1x</td>
+                            <td class="num">50.7x</td>
+                            <td class="num">12.9x</td>
+                        </tr>
+                        <tr style="background: #17233b;">
+                            <td><strong>3-Year Revenue CAGR</strong></td>
+                            <td class="num">73.7%</td>
+                            <td class="num">29.2%</td>
+                            <td class="num">—</td>
+                        </tr>
+                        <tr>
+                            <td><strong>ROCE (Return on Capital)</strong></td>
+                            <td class="num">2.5%</td>
+                            <td class="num">17.2%</td>
+                            <td class="num">—</td>
+                        </tr>
+                    </table>
+                </div>
+                <div class="callout risk">
+                    <strong>The paradox:</strong> Physicswallah has the growth (73.7% 3-year revenue CAGR vs Titan's 29.2%), but a <strong>lower</strong> ROCE (2.5% vs 17.2%). Why? The business is still unprofitable on PAT and barely profitable on EBITDA. You're paying 999x earnings for a company that's barely earning anything yet.
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>What Does the Valuation Assume?</h3>
+                <p>At 999x P/E, the market is pricing in:</p>
+                <ul>
+                    <li><strong>Offline reaching 20%+ EBITDA margins</strong> (from current near-zero) within 2–3 years</li>
+                    <li><strong>Online leverage improving</strong> as platform scales and AI automation takes hold</li>
+                    <li><strong>AI tutor and bundling deals</strong> significantly expanding per-user revenue by FY28–FY29</li>
+                    <li><strong>Sarrthi IAS</strong> reaching ₹150–₹200 Cr+ revenue and becoming a ₹50 Cr+ EBITDA contributor</li>
+                    <li><strong>Blended company PAT margin</strong> of 15%+ by FY29–FY30</li>
+                </ul>
+                <p style="margin-top: 12px;"><strong>Margin of safety:</strong> None. A single miss on offline profitability or a delayed AI launch resets the multiple sharply.</p>
+            </div>
+        </div>
+
+        <!-- RISKS TAB -->
+        <div id="risks" class="tab-panel">
+            <div class="card">
+                <h3>⚠️ Key Risks (Ranked by Severity)</h3>
+            </div>
+
+            <div class="card">
+                <h4><span class="tag risk">CRITICAL</span> Valuation Leaves Zero Margin for Error</h4>
+                <p>At 999x P/E, the stock is priced for near-flawless execution of offline profitability, AI monetisation, and Sarrthi integration over the next 18–24 months. Any miss — even a small one — would trigger a sharp multiple compression.</p>
+                <p><strong>What could trigger a reset?</strong></p>
+                <ul>
+                    <li>Offline Pre-IndAS EBITDA target missed or delayed beyond FY27</li>
+                    <li>AI tutor launch underwhelms on pricing or adoption</li>
+                    <li>Sarrthi growth slows (it's grown 700% in two years; sustaining that is hard)</li>
+                    <li>Online ACPU growth flattens (currently up 10% YoY)</li>
+                </ul>
+            </div>
+
+            <div class="card">
+                <h4><span class="tag risk">HIGH</span> Offline Capex Deployment & Execution Risk</h4>
+                <p><strong>The number:</strong> Physicswallah set aside ₹460.55 Cr for offline center fit-outs, but deployed only ₹19.77 Cr in FY26. As of Jun 30, 2026, ₹426.50 Cr of fit-out capex and ₹447.50 Cr of lease advances remain unutilised.</p>
+                <p><strong>Why it matters:</strong> Management plans to open 75+ new centers in FY27. If the deployment continues to lag, it signals either caution (demand weaker) or operational friction (execution bottleneck).</p>
+                <div class="callout risk">
+                    Slow capex deployment can be read two ways: prudent capital allocation, or a sign that offline growth is hitting headwinds. The FY27 results will clarify which.
+                </div>
+            </div>
+
+            <div class="card">
+                <h4><span class="tag risk">HIGH</span> Seasonality & Q1 FY27 Softness</h4>
+                <p><strong>The observation:</strong> Q1 FY27 posted a −₹88 Cr PAT loss, while offline revenue growth slowed to 14% YoY. This is due to delayed NEET batch launches, but it underscores that the business has lumpy seasonality.</p>
+                <p><strong>Why it matters:</strong> Offline is a batch-driven business (JEE/NEET batches launch in specific windows). If batches are delayed or fill rates drop, quarterly results can swing significantly.</p>
+            </div>
+
+            <div class="card">
+                <h4><span class="tag risk">HIGH</span> Untested AI Monetisation & Premium Pricing</h4>
+                <p><strong>What's been disclosed:</strong> Physicswallah plans to launch a commercial AI Tutor in FY27 as a premium tier. No pricing guidance, no beta traction data, no quantified ARPU uplift has been shared.</p>
+                <p><strong>Why it matters:</strong> Indian test-prep students are price-sensitive. An AI tutor priced at ₹2,000–₹5,000/month could drive strong adoption; priced at ₹10,000+, it will remain a niche. This is critical to the bull thesis but entirely unproven.</p>
+                <div class="callout">
+                    Watch for: (1) Beta user feedback on AI quality, (2) Pricing announcement and (3) Q1 FY27 results showing early traction (non-zero AI revenue). Lack of progress on any of these in next 6 months is a red flag.
+                </div>
+            </div>
+
+            <div class="card">
+                <h4><span class="tag risk">MEDIUM</span> Marketing Dependency & IPO Proceeds Allocation</h4>
+                <p><strong>The plan:</strong> ₹710 Cr of IPO proceeds is earmarked for marketing; as of Jun 30, 2026, ₹643 Cr remained unused. Physicswallah has historically spent heavily on user acquisition (particularly for offline).</p>
+                <p><strong>Why it matters:</strong> If offline expansion requires ₹1,000+ Cr in marketing spend to fill 75+ new centers, and the playbook doesn't work, margins will disappoint. Conversely, if offline can fill centers through organic/word-of-mouth, the spending arithmetic improves.</p>
+            </div>
+
+            <div class="card">
+                <h4><span class="tag risk">MEDIUM</span> Sarrthi IAS Growth Sustainability</h4>
+                <p><strong>The challenge:</strong> Sarrthi grew from ₹1.04 Cr (FY24) to ₹76.52 Cr (FY26) — a 7,350% run-up in two years. This pace is unsustainable.</p>
+                <p><strong>Why it matters:</strong> UPSC preparation is a niche market (~12M+ aspirants in India, but much smaller effective TAM). If Sarrthi's growth normalizes to 30–40% CAGR (still very healthy), it could still be accretive but won't justify the headline hype.</p>
+            </div>
+
+            <div class="card">
+                <h4><span class="tag risk">MEDIUM</span> Unutilised IPO Proceeds & Opportunity Cost</h4>
+                <p><strong>The fact:</strong> ₹2,016.78 Cr of ₹2,961.79 Cr IPO proceeds remain unused as of Jun 30, 2026. This large cash hoard is earning <2% yield while waiting for deployment.</p>
+                <p><strong>Why it matters:</strong> Opportunity cost. If Physicswallah could deploy this ₹2,000 Cr capital at even 5% ROIC (return on capital invested), it would generate ₹100 Cr in annual cash earnings. Until deployed, it's dead capital.</p>
+            </div>
+        </div>
+
+        <!-- TECHNICAL & PEERS TAB -->
+        <div id="technical" class="tab-panel">
+            <div class="card">
+                <h3>📊 Technical Snapshot</h3>
+                <div class="table-container">
+                    <table>
+                        <tr>
+                            <th>Indicator</th>
+                            <th style="text-align: center;">Value</th>
+                            <th>Interpretation</th>
+                        </tr>
+                        <tr>
+                            <td><strong>Current Price</strong></td>
+                            <td class="num">₹119.97</td>
+                            <td>Below 50D SMA — soft consolidation</td>
+                        </tr>
+                        <tr style="background: #17233b;">
+                            <td><strong>50-Day SMA</strong></td>
+                            <td class="num">₹126.47</td>
+                            <td>Resistance level; reclaim needed for breakout signal</td>
+                        </tr>
+                        <tr>
+                            <td><strong>52-Week High</strong></td>
+                            <td class="num">₹161.79</td>
+                            <td>−25.9% from highs — giving back gains</td>
+                        </tr>
+                        <tr style="background: #17233b;">
+                            <td><strong>52-Week Low</strong></td>
+                            <td class="num">₹77.60</td>
+                            <td>+54.4% from lows — well-supported</td>
+                        </tr>
+                        <tr>
+                            <td><strong>RSI (14D)</strong></td>
+                            <td class="num">41.44</td>
+                            <td>Neutral (30=oversold, 70=overbought); no extreme read</td>
+                        </tr>
+                    </table>
+                </div>
+                <div class="callout">
+                    <strong>Read:</strong> The stock is consolidating sideways. No technical trigger for a fresh entry exists yet. A move above ₹126.47 on volume would be the cleaner entry signal for momentum traders.
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>📈 Peer Comparison</h3>
+                <p>Physicswallah is the clear scale leader among Indian pure-play edtech stocks, but carries a valuation premium versus the broader market and smaller listed peers:</p>
+                <div class="table-container">
+                    <table>
+                        <tr>
+                            <th>Company</th>
+                            <th style="text-align: center;">Mcap (₹ Cr)</th>
+                            <th style="text-align: center;">P/E</th>
+                            <th style="text-align: center;">EV/EBITDA</th>
+                            <th style="text-align: center;">3Y Rev CAGR</th>
+                        </tr>
+                        <tr>
+                            <td><strong>Physicswallah</strong></td>
+                            <td class="num">34,802</td>
+                            <td class="num">999.8x</td>
+                            <td class="num">87.1x</td>
+                            <td class="num">73.7%</td>
+                        </tr>
+                        <tr style="background: #17233b;">
+                            <td><strong>Titan (reference)</strong></td>
+                            <td class="num">4,49,974</td>
+                            <td class="num">78.1x</td>
+                            <td class="num">50.7x</td>
+                            <td class="num">29.2%</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Broader Market Avg</strong></td>
+                            <td class="num">—</td>
+                            <td class="num">17.0x</td>
+                            <td class="num">12.9x</td>
+                            <td class="num">—</td>
+                        </tr>
+                    </table>
+                </div>
+                <div class="callout">
+                    Physicswallah trades at a 59x premium to the market P/E (999x vs 17x). Even against Titan, a luxury growth compounder, PWL's multiple is 12.8x higher. The growth justifies some premium, but 999x leaves no room for downside.
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>🎯 Competitive Moat Assessment</h3>
+                <div class="grid-2">
+                    <div class="grid-item">
+                        <h4>✅ Strengths</h4>
+                        <p><strong>YouTube community:</strong> Millions of followers create a self-renewing pipeline.</p>
+                        <p><strong>Hybrid model:</strong> Low-cost online + high-ARPU offline is rare and defensible.</p>
+                        <p><strong>Sarrthi acquisition:</strong> End-to-end IAS path adds stickiness.</p>
+                    </div>
+                    <div class="grid-item">
+                        <h4>⚠️ Weaknesses</h4>
+                        <p><strong>JEE/NEET concentration:</strong> Test-prep is cyclical and tied to exam schedules.</p>
+                        <p><strong>Price sensitivity:</strong> India's test-prep market is cost-conscious; premium pricing (AI) may struggle.</p>
+                        <p><strong>Execution risk:</strong> Scaling 75+ centers while maintaining unit economics is hard.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>💡 Investment Thesis Scorecard</h3>
+                <div class="table-container">
+                    <table>
+                        <tr>
+                            <th>Factor</th>
+                            <th style="text-align: center;">Score</th>
+                            <th>Note</th>
+                        </tr>
+                        <tr>
+                            <td><strong>Revenue Growth</strong></td>
+                            <td class="num" style="color: #37d39b; font-weight: 600;">9/10</td>
+                            <td>100% CAGR over 4 years; proven at scale</td>
+                        </tr>
+                        <tr style="background: #17233b;">
+                            <td><strong>Profitability Inflection</strong></td>
+                            <td class="num" style="color: #37d39b; font-weight: 600;">8/10</td>
+                            <td>EBITDA positive, PAT near-breakeven; FY27 offline PoC</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Balance Sheet</strong></td>
+                            <td class="num" style="color: #37d39b; font-weight: 600;">9/10</td>
+                            <td>₹1,126 Cr cash, zero debt, fortress</td>
+                        </tr>
+                        <tr style="background: #17233b;">
+                            <td><strong>Execution (Capex)</strong></td>
+                            <td class="num" style="color: #ff5964; font-weight: 600;">5/10</td>
+                            <td>Slow deployment; 75+ center plan ambitious</td>
+                        </tr>
+                        <tr>
+                            <td><strong>AI Monetisation Proof</strong></td>
+                            <td class="num" style="color: #ff5964; font-weight: 600;">3/10</td>
+                            <td>Unproven; launch pending FY27; no pricing/beta data</td>
+                        </tr>
+                        <tr style="background: #17233b;">
+                            <td><strong>Valuation</strong></td>
+                            <td class="num" style="color: #ff5964; font-weight: 600;">2/10</td>
+                            <td>999x P/E leaves zero margin of safety</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Tab switching logic
+        const tabButtons = document.querySelectorAll('.tab-btn');
+        const tabPanels = document.querySelectorAll('.tab-panel');
+        let chartInstances = {};
+
+        tabButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const tabName = button.getAttribute('data-tab');
+                
+                // Update buttons
+                tabButtons.forEach(btn => btn.classList.remove('active'));
+                button.classList.add('active');
+                
+                // Update panels
+                tabPanels.forEach(panel => panel.classList.remove('active'));
+                document.getElementById(tabName).classList.add('active');
+                
+                // Scroll into view
+                button.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                
+                // Draw charts if needed
+                if (tabName === 'snapshot') {
+                    drawRevenueChart();
+                    drawMarginChart();
+                }
+            });
+        });
+
+        // Revenue Chart
+        function drawRevenueChart() {
+            if (chartInstances.revenue) return;
+            
+            const ctx = document.getElementById('revenueChart');
+            if (!ctx) return;
+            
+            chartInstances.revenue = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['FY22', 'FY23', 'FY24', 'FY25', 'FY26'],
+                    datasets: [{
+                        label: 'Revenue (₹ Cr)',
+                        data: [233, 744, 1940, 2887, 3900],
+                        backgroundColor: '#f0a500',
+                        borderColor: '#f0a500',
+                        borderRadius: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#17233b',
+                            titleColor: '#e8edf6',
+                            bodyColor: '#e8edf6',
+                            borderColor: '#f0a500',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#17233b', drawBorder: false },
+                            ticks: { color: '#8a94a6' }
+                        },
+                        y: {
+                            grid: { color: '#17233b', drawBorder: false },
+                            ticks: { color: '#8a94a6' },
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        // Margin Chart
+        function drawMarginChart() {
+            if (chartInstances.margin) return;
+            
+            const ctx = document.getElementById('marginChart');
+            if (!ctx) return;
+            
+            chartInstances.margin = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['FY22', 'FY23', 'FY24', 'FY25', 'FY26'],
+                    datasets: [{
+                        label: 'EBITDA Margin %',
+                        data: [57.4, -2.9, -50.3, 2.5, 9.5],
+                        borderColor: '#f0a500',
+                        backgroundColor: 'rgba(240, 165, 0, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#f0a500',
+                        pointRadius: 5,
+                        pointHoverRadius: 7
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#17233b',
+                            titleColor: '#e8edf6',
+                            bodyColor: '#e8edf6',
+                            borderColor: '#f0a500',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#17233b', drawBorder: false },
+                            ticks: { color: '#8a94a6' }
+                        },
+                        y: {
+                            grid: { color: '#17233b', drawBorder: false },
+                            ticks: { color: '#8a94a6' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Initial chart draw
+        drawRevenueChart();
+        drawMarginChart();
+    </script>
+</body>
+</html>
